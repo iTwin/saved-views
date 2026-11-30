@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2
+
+### Patch Changes
+
+#### [0.7.2](https://github.com/iTwin/saved-views/tree/v0.7.2-client/packages/saved-views-client) - 2026-11-30
+Update dependencies to fix audit vulnerabilities@itwin/saved-views-client
+
 ## 1.3.1
 
 ### Patch Changes
