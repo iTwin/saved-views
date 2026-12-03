@@ -41,6 +41,12 @@ const savedViewData = await captureSavedViewData({ viewport });
 await applySavedView(iModel, viewport, savedViewData);
 ```
 
+When generating a new `ViewState`, the iModel is queried for a seed view of the matching class (spatial, drawing or sheet). To skip those round trips, pass a pre-loaded `seedViewState` of the same class, e.g. the viewport's current view or one loaded in parallel with fetching the Saved View. A seed of a different class, or one loaded from a different iModel, is ignored. `createViewState` accepts the same setting.
+
+```ts
+await applySavedView(iModel, viewport, savedViewData, { seedViewState: viewport.view });
+```
+
 ### React components
 
 * [SavedViewTile](./src/SavedViewTile/SavedViewTile.tsx)

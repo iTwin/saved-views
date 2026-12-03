@@ -97,6 +97,27 @@ export interface ViewStateCreateSettings {
    * @default "reset"
    */
   subcategories?: ShowStrategy | undefined;
+
+  /**
+   * Pre-loaded {@link ViewState} to use as the seed instead of querying the iModel for a
+   * default view of the matching class. Lets callers load the seed in parallel with fetching
+   * Saved View data, or reuse a view they already have (e.g. `viewport.view`).
+   *
+   * The seed is only used when its class matches the Saved View type:
+   *   * `iTwin3d` – a {@link SpatialViewState}
+   *   * `iTwinDrawing` – a {@link DrawingViewState}
+   *   * `iTwinSheet` – a {@link SheetViewState}
+   *
+   * The seed must also have been loaded from the same `iModel`.
+   *
+   * Otherwise it is ignored and the seed is queried from the iModel as usual.
+   *
+   * The seed supplies element identity and non-Saved-View settings (code, model, selector and
+   * display style element ids, grid and ACS settings). For drawing and sheet views, the seed's
+   * `id`, `federationGuid`, `isPrivate` and `description` are also carried over.
+   * @default undefined
+   */
+  seedViewState?: ViewState | undefined;
 }
 
 /**
@@ -115,8 +136,13 @@ export interface ViewStateCreateSettings {
 export async function createViewStateProps(
   iModel: IModelConnection,
   viewData: ViewData,
+  settings: Pick<ViewStateCreateSettings, "seedViewState"> = {},
 ): Promise<ViewStateProps> {
-  const viewStateProps = await createViewStatePropsVariant(iModel, viewData);
+  const viewStateProps = await createViewStatePropsVariant(
+    iModel,
+    viewData,
+    settings.seedViewState,
+  );
   return viewStateProps;
 }
 
@@ -183,7 +209,11 @@ export async function createViewState(
   viewData: ViewData,
   settings: ViewStateCreateSettings = {},
 ): Promise<ViewState> {
-  const viewState = await createViewStateVariant(iModel, viewData);
+  const viewState = await createViewStateVariant(
+    iModel,
+    viewData,
+    settings.seedViewState,
+  );
   await applyViewStateOptions(viewState, iModel, viewData, settings);
   return viewState;
 }
@@ -191,31 +221,66 @@ export async function createViewState(
 async function createViewStatePropsVariant(
   iModel: IModelConnection,
   viewData: ViewData,
+  seedViewState: ViewState | undefined,
 ): Promise<ViewStateProps> {
+  const seed = getSeedForIModel(iModel, seedViewState);
   if (viewData.type === "iTwinDrawing") {
-    return createDrawingViewStateProps(iModel, viewData);
+    return createDrawingViewStateProps(
+      iModel,
+      viewData,
+      seed?.isDrawingView() ? seed : undefined,
+    );
   }
 
   if (viewData.type === "iTwinSheet") {
-    return createSheetViewStateProps(iModel, viewData);
+    return createSheetViewStateProps(
+      iModel,
+      viewData,
+      seed?.isSheetView() ? seed : undefined,
+    );
   }
 
-  return createSpatialViewStateProps(iModel, viewData);
+  return createSpatialViewStateProps(
+    iModel,
+    viewData,
+    seed?.isSpatialView() ? seed : undefined,
+  );
 }
 
 async function createViewStateVariant(
   iModel: IModelConnection,
   viewData: ViewData,
+  seedViewState: ViewState | undefined,
 ): Promise<ViewState> {
+  const seed = getSeedForIModel(iModel, seedViewState);
   if (viewData.type === "iTwinDrawing") {
-    return createDrawingViewState(iModel, viewData);
+    return createDrawingViewState(
+      iModel,
+      viewData,
+      seed?.isDrawingView() ? seed : undefined,
+    );
   }
 
   if (viewData.type === "iTwinSheet") {
-    return createSheetViewState(iModel, viewData);
+    return createSheetViewState(
+      iModel,
+      viewData,
+      seed?.isSheetView() ? seed : undefined,
+    );
   }
 
-  return createSpatialViewState(iModel, viewData);
+  return createSpatialViewState(
+    iModel,
+    viewData,
+    seed?.isSpatialView() ? seed : undefined,
+  );
+}
+
+function getSeedForIModel(
+  iModel: IModelConnection,
+  seedViewState: ViewState | undefined,
+): ViewState | undefined {
+  return seedViewState?.iModel === iModel ? seedViewState : undefined;
 }
 
 interface SpatialViewStateProps extends ViewStateProps {
@@ -225,11 +290,14 @@ interface SpatialViewStateProps extends ViewStateProps {
 async function createSpatialViewStateProps(
   iModel: IModelConnection,
   viewData: ViewITwin3d,
+  providedSeedViewState?: SpatialViewState,
 ): Promise<SpatialViewStateProps> {
-  const seedViewState = (await fetchIModelViewData(
-    iModel,
-    SpatialViewState.classFullName,
-  )) as SpatialViewState;
+  const seedViewState =
+    providedSeedViewState ??
+    ((await fetchIModelViewData(
+      iModel,
+      SpatialViewState.classFullName,
+    )) as SpatialViewState);
   const props: SpatialViewStateProps = {
     viewDefinitionProps: {
       origin: viewData.origin,
@@ -285,8 +353,13 @@ async function createSpatialViewStateProps(
 async function createSpatialViewState(
   iModel: IModelConnection,
   viewData: ViewITwin3d,
+  seedViewState: SpatialViewState | undefined,
 ): Promise<SpatialViewState> {
-  const props = await createSpatialViewStateProps(iModel, viewData);
+  const props = await createSpatialViewStateProps(
+    iModel,
+    viewData,
+    seedViewState,
+  );
   return SpatialViewState.createFromProps(props, iModel);
 }
 
@@ -297,11 +370,14 @@ interface DrawingViewStateProps extends ViewStateProps {
 async function createDrawingViewStateProps(
   iModel: IModelConnection,
   viewData: ViewITwinDrawing,
+  providedSeedViewState?: DrawingViewState,
 ): Promise<DrawingViewStateProps> {
-  const seedViewState = (await fetchIModelViewData(
-    iModel,
-    DrawingViewState.classFullName,
-  )) as DrawingViewState;
+  const seedViewState =
+    providedSeedViewState ??
+    ((await fetchIModelViewData(
+      iModel,
+      DrawingViewState.classFullName,
+    )) as DrawingViewState);
   const props: DrawingViewStateProps = {
     viewDefinitionProps: {
       classFullName: seedViewState.classFullName,
@@ -355,8 +431,13 @@ async function createDrawingViewStateProps(
 async function createDrawingViewState(
   iModel: IModelConnection,
   viewData: ViewITwinDrawing,
+  seedViewState: DrawingViewState | undefined,
 ): Promise<DrawingViewState> {
-  const props = await createDrawingViewStateProps(iModel, viewData);
+  const props = await createDrawingViewStateProps(
+    iModel,
+    viewData,
+    seedViewState,
+  );
   return DrawingViewState.createFromProps(props, iModel);
 }
 
@@ -367,11 +448,14 @@ interface SheetViewStateProps extends ViewStateProps {
 async function createSheetViewStateProps(
   iModel: IModelConnection,
   viewData: ViewITwinSheet,
+  providedSeedViewState?: SheetViewState,
 ): Promise<SheetViewStateProps> {
-  const seedViewState = (await fetchIModelViewData(
-    iModel,
-    SheetViewState.classFullName,
-  )) as SheetViewState;
+  const seedViewState =
+    providedSeedViewState ??
+    ((await fetchIModelViewData(
+      iModel,
+      SheetViewState.classFullName,
+    )) as SheetViewState);
   const props: SheetViewStateProps = {
     viewDefinitionProps: {
       classFullName: seedViewState.classFullName,
@@ -437,8 +521,13 @@ async function createSheetViewStateProps(
 async function createSheetViewState(
   iModel: IModelConnection,
   viewData: ViewITwinSheet,
+  seedViewState: SheetViewState | undefined,
 ): Promise<SheetViewState> {
-  const props = await createSheetViewStateProps(iModel, viewData);
+  const props = await createSheetViewStateProps(
+    iModel,
+    viewData,
+    seedViewState,
+  );
   return SheetViewState.createFromProps(props, iModel);
 }
 
