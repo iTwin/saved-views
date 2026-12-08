@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3
+
+### Patch Changes
+
+#### [0.7.3](https://github.com/iTwin/saved-views/tree/v0.7.3-client/packages/saved-views-client) - 2026-12-08
+Version-only release to configure npm trusted publishing.@itwin/saved-views-client
+
 ## 1.3.2
 
 ### Patch Changes
