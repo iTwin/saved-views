@@ -186,7 +186,7 @@ export function createMockIModel(
 
   const seedViewState = _createSeedViewState(seedViewStateType);
 
-  return {
+  const iModel = {
     isBlank,
     isBlankConnection: vi.fn(() => isBlank),
     elements: {
@@ -222,6 +222,20 @@ export function createMockIModel(
     },
     seedViewState,
   };
+  Object.assign(seedViewState, { iModel });
+  return iModel;
+}
+
+/**
+ * Creates a mock seed ViewState loaded from the given mock iModel, for passing as
+ * `seedViewState`.
+ */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+export function createMockSeedViewState(
+  iModel: Record<string, unknown>,
+  type: "spatial" | "drawing" | "sheet" = "spatial",
+) {
+  return Object.assign(_createSeedViewState(type), { iModel });
 }
 
 /**

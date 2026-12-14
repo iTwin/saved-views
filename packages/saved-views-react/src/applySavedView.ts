@@ -102,6 +102,17 @@ export interface ApplySavedViewSettings {
    * @default undefined
    */
   viewChangeOptions?: ViewChangeOptions | undefined;
+
+  /**
+   * Pre-loaded {@link ViewState} to use as the seed when a new `ViewState` is generated, instead
+   * of querying the iModel for a default view of the matching class. Used only when its class
+   * matches the Saved View type (`SpatialViewState` for iTwin3d, `DrawingViewState` for
+   * iTwinDrawing, `SheetViewState` for iTwinSheet); otherwise ignored. Also ignored when
+   * {@linkcode viewState} is provided or set to `"keep"`. See
+   * {@linkcode ViewStateCreateSettings.seedViewState} for details.
+   * @default undefined
+   */
+  seedViewState?: ViewState | undefined;
 }
 
 /**
@@ -120,7 +131,9 @@ async function createSeedViewStateProps(
   if (settings.viewState !== "keep") {
     return settings.viewState instanceof ViewState
       ? settings.viewState.toProps()
-      : createViewStateProps(iModel, savedViewData.viewData);
+      : createViewStateProps(iModel, savedViewData.viewData, {
+          seedViewState: settings.seedViewState,
+        });
   }
   return viewport.view.toProps();
 }
